@@ -1,0 +1,31 @@
+{
+  "name": "@aziontech/bundler-telemetry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telemetry system for measuring and reporting build performance in Azion Bundler",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --clearCache && jest"
+  },
+  "author": "aziontech",
+  "license": "MIT",
+  "devDependencies": {
+    "@jest/globals": "^30.4.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.13.1",
+    "jest": "^30.4.2",
+    "ts-jest": "^29.4.11",
+    "ts-node": "^10.9.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aziontech/bundler.git",
+    "directory": "packages/bundler-telemetry"
+  }
+}
