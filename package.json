@@ -10,6 +10,7 @@
     "lint:fix": "pnpm -r --if-present lint:fix",
     "format": "pnpm -r --if-present format",
     "format:check": "pnpm -r --if-present format:check",
+    "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present --workspace-concurrency=1 test"
   },
   "author": "aziontech",

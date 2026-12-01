@@ -42,13 +42,19 @@ else
     # log_with_color "* Isolate examples" $GREEN
     cp -r /bundler/examples/examples /examples/
 
-    # create bundler temp to install
+    # create a temp workspace to install the bundler. The bundler resolves the private
+    # @aziontech/bundler-telemetry package through the workspace (it is bundled at build time), so
+    # both packages are copied into it
     BUNDLER_TEMP=bundler-temp
-    create_bundler_temp /bundler $BUNDLER_TEMP
+    rm -rf /$BUNDLER_TEMP
+    mkdir -p /$BUNDLER_TEMP/packages
+    printf 'packages:\n  - packages/*\n' > /$BUNDLER_TEMP/pnpm-workspace.yaml
+    create_bundler_temp /bundler $BUNDLER_TEMP/packages/bundler
+    create_bundler_temp /bundler-telemetry $BUNDLER_TEMP/packages/bundler-telemetry
 
     # install bundler temp locally
     log_with_color "* Install Bundler" $GREEN
-    cd /$BUNDLER_TEMP
+    cd /$BUNDLER_TEMP/packages/bundler
     pnpm install
 
     # install puppeteer browsers

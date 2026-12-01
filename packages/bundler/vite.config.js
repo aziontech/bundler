@@ -31,7 +31,6 @@ export default defineConfig({
           '@edge-runtime/primitives',
           '@netlify/framework-info',
           '@aziontech/builder',
-          '@aziontech/bundler-telemetry',
           '@aziontech/config',
           '@aziontech/utils',
           '@aziontech/presets',

@@ -21,6 +21,7 @@ services:
       - '3000-3050:3000-3050'
     volumes:
       - ./:/bundler/
+      - ../bundler-telemetry:/bundler-telemetry/
       - ../../examples:/bundler/examples/
     working_dir: /
     tty: true
