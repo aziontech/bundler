@@ -33,6 +33,18 @@ describe('resolvePresetBuild', () => {
     expect(resolvePresetBuild(switched, 3).entry).toBe('.output/server/index.mjs');
   });
 
+  it('returns the extend of the version, or of preset.config', () => {
+    const extendV4 = (config: unknown) => config;
+    const extendBase = (config: unknown) => config;
+    const withExtend = preset(
+      { build: { extend: extendBase } },
+      { 4: { build: { extend: extendV4 } }, 6: { build: {} } },
+    );
+
+    expect(resolvePresetBuild(withExtend, 4).extend).toBe(extendV4);
+    expect(resolvePresetBuild(withExtend, 6).extend).toBe(extendBase);
+  });
+
   it('works with a preset that only declares config', () => {
     expect(resolvePresetBuild(preset({ build: { entry: 'main.js' } }))).toEqual({
       entry: 'main.js',
