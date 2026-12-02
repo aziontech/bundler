@@ -17,7 +17,12 @@ async function waitForBundlerServer(url) {
       // Any HTTP answer means the server is up, the status is checked by the tests. The route is served by the
       // function under test, which can take a while to answer (e.g. the timers sample waits 2s), so an attempt
       // is not aborted before the deadline: aborting it would make a slow handler never look "up".
-      await fetch(url, { signal: AbortSignal.timeout(Math.max(endTime - Date.now(), 1)) });
+      // A redirect is not followed: it is already an answer of the server, and following it could reach a
+      // target that is not up (or is not the server under test) and make a running server look down.
+      await fetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(Math.max(endTime - Date.now(), 1)),
+      });
       return 'Running';
     } catch {
       await new Promise((resolve) => {

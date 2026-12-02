@@ -18,7 +18,9 @@ pnpm test:nodejs-apis  # Node.js APIs (tests/nodejs-apis)
   in `docker-compose.yml`, and can be overridden in the shell or in a `.env` file next to it, with no code
   change: `TEMPLATES_REPO`, `TEMPLATES_REF` (pinned to a commit, so changes in the templates do not break the
   tests by surprise, bump it on purpose), `TEMPLATES_DIR` (default `templates`) and `SAMPLES_DIR` (default `samples`). The template and sample
-  names in the tests must exist in the new repository.
+  names in the tests must exist in the new repository. When any of these changes, the next `e2e:start`
+  fetches the templates again (the bundler is not reinstalled), and a failed fetch stops the start with an
+  error. The repository url is never printed, so it can hold credentials for a private repository.
 - **`tests/nodejs-apis`**: the `samples/nodejs-apis` folder of the same repository, linked at `/samples`
   (`SAMPLES_DIR`, default `samples`). They are not templates, so `azion init` does not deliver them.
 

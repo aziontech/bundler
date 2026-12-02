@@ -30,29 +30,49 @@ create_bundler_temp() {
     cd /
 }
 
+# fetch the templates and samples the e2e projects are created from (see TEMPLATES_* and SAMPLES_DIR in
+# docker-compose.yml). The tests only know /templates and /samples, so the repository can change
+# without touching them. Any failure stops the script, so the tests never run without them
+TEMPLATES_STAMP="/templates-repo.stamp"
+
+templates_fingerprint() {
+    # a hash, so a repository url with credentials is never written to disk
+    printf '%s' "$TEMPLATES_REPO $TEMPLATES_REF $TEMPLATES_DIR $SAMPLES_DIR" | sha256sum | cut -d' ' -f1
+}
+
+fetch_templates() {
+    : "${TEMPLATES_REPO:?TEMPLATES_REPO is not set}" "${TEMPLATES_REF:?TEMPLATES_REF is not set}" "${TEMPLATES_DIR:?TEMPLATES_DIR is not set}" "${SAMPLES_DIR:?SAMPLES_DIR is not set}"
+    # the repository url is not printed: it can have credentials (private repositories)
+    log_with_color "* Fetch templates and samples (ref: $TEMPLATES_REF)" $GREEN
+    rm -rf /templates-repo /templates /samples /projects "$TEMPLATES_STAMP" || exit 1
+    mkdir -p /templates-repo /projects || exit 1
+    cd /templates-repo || exit 1
+    git init -q || exit 1
+    git remote add origin "$TEMPLATES_REPO" || exit 1
+    git fetch -q --depth 1 origin "$TEMPLATES_REF" || exit 1
+    git checkout -q FETCH_HEAD || exit 1
+    ln -s "/templates-repo/$TEMPLATES_DIR" /templates || exit 1
+    ln -s "/templates-repo/$SAMPLES_DIR" /samples || exit 1
+    cd / || exit 1
+    # written last: only a complete fetch is taken as done
+    templates_fingerprint > "$TEMPLATES_STAMP" || exit 1
+}
+
 # TODO: improve this init check
 if test -f $SENTINEL_FILE; then
     log_with_color "Container already initialized!" $CYAN
+    # the container is kept between runs, so a change of TEMPLATES_* (e.g. a new TEMPLATES_REF) must fetch
+    # the templates again, without installing the bundler again
+    if [ "$(cat "$TEMPLATES_STAMP" 2>/dev/null)" != "$(templates_fingerprint)" ] || [ ! -d /templates ] || [ ! -d /samples ]; then
+        log_with_color "Templates settings changed or missing! Fetching them again ..." $YELLOW
+        fetch_templates
+    fi
     log_with_color "* Bundler version:" $GREEN
     npx --yes --registry=http://verdaccio:4873 @aziontech/bundler@latest --version
 else
     log_with_color "Container NOT initialized! Initializing container ..." $YELLOW
 
-    # fetch the templates and samples the e2e projects are created from (see TEMPLATES_* and SAMPLES_DIR in
-    # docker-compose.yml). The tests only know /templates and /samples, so the repository can change
-    # without touching them
-    : "${TEMPLATES_REPO:?TEMPLATES_REPO is not set}" "${TEMPLATES_REF:?TEMPLATES_REF is not set}" "${TEMPLATES_DIR:?TEMPLATES_DIR is not set}" "${SAMPLES_DIR:?SAMPLES_DIR is not set}"
-    log_with_color "* Fetch templates and samples ($TEMPLATES_REPO @ $TEMPLATES_REF)" $GREEN
-    rm -rf /templates-repo /templates /samples /projects
-    mkdir -p /templates-repo /projects
-    cd /templates-repo
-    git init -q
-    git remote add origin "$TEMPLATES_REPO"
-    git fetch -q --depth 1 origin "$TEMPLATES_REF"
-    git checkout -q FETCH_HEAD
-    ln -s "/templates-repo/$TEMPLATES_DIR" /templates
-    ln -s "/templates-repo/$SAMPLES_DIR" /samples
-    cd /
+    fetch_templates
 
     # create a temp workspace to install the bundler. The bundler resolves the private
     # @aziontech/bundler-telemetry package through the workspace (it is bundled at build time), so
