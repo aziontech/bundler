@@ -7,8 +7,7 @@ const config: JestConfigWithTsJest = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   testMatch: ['**/?(*.)+(spec|test).[t]s?(x)'],
-  testPathIgnorePatterns: ['node_modules/', '/examples/'],
-  modulePathIgnorePatterns: ['<rootDir>/examples'],
+  testPathIgnorePatterns: ['node_modules/'],
   transform: {
     '^.+\\.ts?$': [
       'ts-jest',
@@ -18,7 +17,7 @@ const config: JestConfigWithTsJest = {
     ],
   },
   extensionsToTreatAsEsm: ['.ts'],
-  transformIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/examples/'],
+  transformIgnorePatterns: ['<rootDir>/node_modules/'],
 };
 
 export default config;
