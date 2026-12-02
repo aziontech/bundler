@@ -15,7 +15,6 @@ log_with_color() {
     echo -e "\e[${color_code}m${message}\e[0m"
 }
 
-#  isolate examples
 log_with_color "* STARTING ..." $GREEN
 
 SENTINEL_FILE="/bundler/.initialized.keep"
@@ -39,8 +38,21 @@ if test -f $SENTINEL_FILE; then
 else
     log_with_color "Container NOT initialized! Initializing container ..." $YELLOW
 
-    # log_with_color "* Isolate examples" $GREEN
-    cp -r /bundler/examples/examples /examples/
+    # fetch the templates and samples the e2e projects are created from (see TEMPLATES_* and SAMPLES_DIR in
+    # docker-compose.yml). The tests only know /templates and /samples, so the repository can change
+    # without touching them
+    : "${TEMPLATES_REPO:?TEMPLATES_REPO is not set}" "${TEMPLATES_REF:?TEMPLATES_REF is not set}" "${TEMPLATES_DIR:?TEMPLATES_DIR is not set}" "${SAMPLES_DIR:?SAMPLES_DIR is not set}"
+    log_with_color "* Fetch templates and samples ($TEMPLATES_REPO @ $TEMPLATES_REF)" $GREEN
+    rm -rf /templates-repo /templates /samples /projects
+    mkdir -p /templates-repo /projects
+    cd /templates-repo
+    git init -q
+    git remote add origin "$TEMPLATES_REPO"
+    git fetch -q --depth 1 origin "$TEMPLATES_REF"
+    git checkout -q FETCH_HEAD
+    ln -s "/templates-repo/$TEMPLATES_DIR" /templates
+    ln -s "/templates-repo/$SAMPLES_DIR" /samples
+    cd /
 
     # create a temp workspace to install the bundler. The bundler resolves the private
     # @aziontech/bundler-telemetry package through the workspace (it is bundled at build time), so
@@ -56,10 +68,6 @@ else
     log_with_color "* Install Bundler" $GREEN
     cd /$BUNDLER_TEMP/packages/bundler
     pnpm install
-
-    # install puppeteer browsers
-    log_with_color "* Install Puppeteer browsers" $GREEN
-    npx --yes puppeteer browsers install chrome
 
     # compile bundler
     log_with_color "* Compile Bundler" $GREEN

@@ -22,6 +22,20 @@ services:
     volumes:
       - ./:/bundler/
       - ../bundler-telemetry:/bundler-telemetry/
-      - ../../examples:/bundler/examples/
     working_dir: /
+    environment:
+      # where the e2e templates come from. To use another repository, set these (in the shell or in a .env
+      # file next to this one), no code changes are needed
+      - TEMPLATES_REPO=${TEMPLATES_REPO:-https://github.com/aziontech/azion-samples.git}
+      # commit, tag or branch of the repository. Pinned, so changes in the templates do not break the tests by
+      # surprise: bump it on purpose
+      - TEMPLATES_REF=${TEMPLATES_REF:-676c09a507ec139da5a558c0e42312fdbbb12615}
+      # folder of the repository that holds one folder per template
+      - TEMPLATES_DIR=${TEMPLATES_DIR:-templates}
+      # folder of the same repository that holds one folder per sample (not a template, e.g. the Node.js APIs)
+      - SAMPLES_DIR=${SAMPLES_DIR:-samples}
+      # Makes sharp use its own prebuilt libvips instead of the one installed in the image (vips-dev). The
+      # system libheif of Alpine has no AV1 encoder, so older sharp versions fail to generate AVIF images
+      # with "heifsave: Unsupported compression" (e.g. the eleventy template, through @11ty/eleventy-img)
+      - SHARP_IGNORE_GLOBAL_LIBVIPS=1
     tty: true

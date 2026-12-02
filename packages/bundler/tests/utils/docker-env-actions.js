@@ -1,52 +1,32 @@
-import { exec as execCallback } from 'child_process';
-import { promisify } from 'util';
 import { exec } from '@aziontech/utils/node';
 
-const execOut = promisify(execCallback);
+const START_TIMEOUT = 60 * 1000;
+const CHECK_INTERVAL = 1000;
 
 /**
- * Check if a process is running
- * @param {string} url - url vulcan started
- * @param {string} containerName - container to check
- * @returns {Promise<boolean>} - a promise of a boolean indicating if the process is running
+ * Wait for the bundler server to answer. The container ports are published to the host, so the check is
+ * done from the host, instead of spawning a "docker exec" for every attempt.
+ * @param {string} url - server url, as seen from the host
+ * @returns {Promise<string>} resolves when the server answers, rejects when it does not in 60s
  */
-async function isProcessRunning(url, containerName = 'test') {
-  try {
-    const { stdout } = await execOut(
-      `docker exec ${containerName} \
-        node -e "const http = require('http'); http.get('${url}', (res) => { console.log(res.statusCode); });" \
-        2>&1 | awk "NR==1{print $2}"`,
-    );
-    const httpCode = parseInt(stdout.trim(), 10);
-    return !Number.isNaN(httpCode) && httpCode > 199 && httpCode < 600;
-  } catch (err) {
-    console.error('Error checking if process is running', err);
-    return false;
+async function waitForBundlerServer(url) {
+  const endTime = Date.now() + START_TIMEOUT;
+
+  while (Date.now() < endTime) {
+    try {
+      // Any HTTP answer means the server is up, the status is checked by the tests. The route is served by the
+      // function under test, which can take a while to answer (e.g. the timers sample waits 2s), so an attempt
+      // is not aborted before the deadline: aborting it would make a slow handler never look "up".
+      await fetch(url, { signal: AbortSignal.timeout(Math.max(endTime - Date.now(), 1)) });
+      return 'Running';
+    } catch {
+      await new Promise((resolve) => {
+        setTimeout(resolve, CHECK_INTERVAL);
+      });
+    }
   }
-}
 
-/**
- * Wait for vulcan to start
- * @param {string} url - is a url test container
- * @returns {Promise<string>} return promise resolve
- */
-async function waitForVulcanServer(url) {
-  const checkInterval = 1000;
-  const endTime = Date.now() + 60000; // 30s timeout
-  return new Promise((resolve) => {
-    const checkProcess = async () => {
-      const isRunning = await isProcessRunning(url);
-      if (isRunning) {
-        return resolve('Running');
-      }
-      if (Date.now() > endTime) {
-        return resolve('Timeout reached');
-      }
-
-      setTimeout(checkProcess, checkInterval);
-    };
-    checkProcess();
-  });
+  throw new Error(`Bundler server did not start in ${START_TIMEOUT / 1000}s: ${url}`);
 }
 
 /**
@@ -86,4 +66,4 @@ async function execCommandInContainer(
   await exec(`${inBackground ? dockerBkgCmd : dockerCmd} ${command}`, logPrefix);
 }
 
-export { waitForVulcanServer, execCommandInContainer, getContainerPort };
+export { waitForBundlerServer, execCommandInContainer, getContainerPort };
