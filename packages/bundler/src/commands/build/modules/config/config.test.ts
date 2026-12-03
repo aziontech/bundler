@@ -87,4 +87,33 @@ describe('setupBuildConfig', () => {
 
     expect(Object.values(result.entry)[0]).toMatch(/\.temp\.js$/);
   });
+
+  it("uses the preset's build.extend when the project config has none", async () => {
+    const presetExtend = <T>(config: T) => config;
+    const presetWithExtend = {
+      ...mockPreset,
+      config: { build: { entry: 'index.ts', extend: presetExtend } },
+    };
+
+    const result = await setupBuildConfig(mockConfig, presetWithExtend, isProduction);
+
+    // on the first build there is no azion.config yet, so this is the only way the preset's extend applies
+    expect(result.extend).toBe(presetExtend);
+  });
+
+  it("keeps the project's build.extend over the preset's", async () => {
+    const userExtend = <T>(config: T) => config;
+    const presetWithExtend = {
+      ...mockPreset,
+      config: { build: { entry: 'index.ts', extend: <T>(config: T) => config } },
+    };
+
+    const result = await setupBuildConfig(
+      { build: { ...mockConfig.build, extend: userExtend } },
+      presetWithExtend,
+      isProduction,
+    );
+
+    expect(result.extend).toBe(userExtend);
+  });
 });

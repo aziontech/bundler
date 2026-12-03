@@ -48,6 +48,8 @@ export const setupBuildConfig = async (
     ...azionConfig.build,
     entry: resolvedEntryPathsMap,
     bundler: azionConfig.build?.bundler ?? presetBuild.bundler ?? SUPPORTED_BUNDLERS.DEFAULT,
+    // a preset can adjust the bundler config (e.g. resolve conditions); the user's own extend wins
+    extend: azionConfig.build?.extend ?? presetBuild.extend,
     preset,
     setup: {
       contentToInject: undefined,

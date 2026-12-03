@@ -19,6 +19,7 @@ import {
   KVContext,
 } from '@aziontech/builder/polyfills';
 import { existsSync, readFileSync } from 'fs';
+import { runInContext } from 'vm';
 import { join } from 'path';
 import { EdgeContext, EdgeVM } from './edge-vm';
 import { DIRECTORIES } from '../constants';
@@ -176,9 +177,13 @@ function runtime(code: string, isFirewallEvent = false) {
     // DecompressionStream
     context.DecompressionStream = DecompressionStream;
 
-    // Promises
-    context.Promise = Promise;
-    context.Promise.withResolvers = promisesContext;
+    // Promises: keep the sandbox's own Promise. Async functions in the sandbox always return promises of the
+    // sandbox realm, so replacing the global with the host's Promise makes `value instanceof Promise` false for
+    // them (seroval, which TanStack Start uses to stream deferred loader data, then rejects the value).
+    const SandboxPromise = runInContext('Promise', context) as PromiseConstructor;
+    if (typeof SandboxPromise.withResolvers !== 'function') {
+      SandboxPromise.withResolvers = promisesContext;
+    }
 
     // KV
     context.KV_CONTEXT = KVContext;

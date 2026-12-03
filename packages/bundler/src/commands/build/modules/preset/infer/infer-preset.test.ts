@@ -65,4 +65,45 @@ describe('inferPreset', () => {
 
     expect(result).toBe('javascript');
   });
+
+  describe('TanStack Start', () => {
+    const mockProject = (files: Record<string, string>) => {
+      jest
+        .spyOn(fs, 'existsSync')
+        .mockImplementation((file) => String(file).replace(/^\.\//, '') in files);
+      jest
+        .spyOn(fs, 'readFileSync')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .mockImplementation(((file: string) => files[String(file).replace(/^\.\//, '')]) as any);
+    };
+
+    it('infers tanstack-start from @tanstack/react-start before framework detection', async () => {
+      mockProject({
+        'package.json': JSON.stringify({ dependencies: { '@tanstack/react-start': '^1.170.0' } }),
+        'vite.config.ts': "import { tanstackStart } from '@tanstack/react-start/plugin/vite'",
+      });
+      spyListFrameworks.mockResolvedValue([{ id: 'vite' }]);
+
+      expect(await inferPreset.inferPreset()).toBe('tanstack-start');
+      expect(spyListFrameworks).not.toHaveBeenCalled();
+    });
+
+    it('keeps the nitro preset when the vite config uses the Nitro plugin', async () => {
+      mockProject({
+        'package.json': JSON.stringify({
+          devDependencies: { '@tanstack/solid-start': '^1.170.0' },
+        }),
+        'vite.config.ts': "import { nitro } from 'nitro/vite'",
+      });
+
+      expect(await inferPreset.inferPreset()).toBe('nitro');
+    });
+
+    it('ignores projects without a Start package', async () => {
+      mockProject({ 'package.json': JSON.stringify({ dependencies: { react: '^19.0.0' } }) });
+      spyListFrameworks.mockResolvedValue([{ id: 'react' }]);
+
+      expect(await inferPreset.inferPreset()).toBe('react');
+    });
+  });
 });

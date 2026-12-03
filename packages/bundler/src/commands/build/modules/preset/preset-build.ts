@@ -1,6 +1,7 @@
 import {
   resolvePresetConfig,
   type ApiVersion,
+  type AzionBuild,
   type AzionBuildPreset,
   type BuildEntryPoint,
 } from '@aziontech/config';
@@ -8,10 +9,11 @@ import {
 export interface PresetBuild {
   entry?: BuildEntryPoint;
   bundler?: 'webpack' | 'esbuild';
+  extend?: AzionBuild['extend'];
 }
 
 /**
- * The default `entry` and `bundler` of a preset for the version of the project.
+ * The default `entry`, `bundler` and `extend` of a preset for the version of the project.
  *
  * The config of the version wins (an entry may differ between versions, e.g. the v3 javascript preset expects
  * `handler.js`); what it does not declare comes from `preset.config`. That fallback also covers the prebuilds that
@@ -24,5 +26,6 @@ export const resolvePresetBuild = (preset: AzionBuildPreset, version?: ApiVersio
   return {
     entry: versioned?.entry ?? base?.entry,
     bundler: versioned?.bundler ?? base?.bundler,
+    extend: versioned?.extend ?? base?.extend,
   };
 };
