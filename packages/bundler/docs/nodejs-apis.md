@@ -4,7 +4,7 @@ Azion Bundler provides a set of APIs to help you build and test your Node.js pro
 
 #### Example usage
 
-See more: [Buffer Example](https://github.com/aziontech/bundler-examples/tree/main/examples/runtime-apis/nodejs/buffer)
+See more: [Buffer Example](https://github.com/aziontech/azion-samples/tree/dev/samples/nodejs-apis/buffer)
 
 ```javascript
 import { Buffer } from 'node:buffer';
@@ -27,7 +27,7 @@ export default main;
 
 #### Support report
 
-Tests run daily in the [Bundler Examples](https://github.com/aziontech/bundler-examples/tree/main/examples/runtime-apis/nodejs). Failures are reported to the team on Slack instead of being tracked here.
+Tests run daily against the [samples](https://github.com/aziontech/azion-samples/tree/dev/samples/nodejs-apis) in Azion Samples. Failures are reported to the team on Slack instead of being tracked here.
 
 #### Docs support
 

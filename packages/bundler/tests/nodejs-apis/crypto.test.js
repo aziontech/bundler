@@ -2,14 +2,14 @@ import supertest from 'supertest';
 import { expect } from '@jest/globals';
 import projectInitializer from '../utils/project-initializer.js';
 import projectStop from '../utils/project-stop.js';
-import { execCommandInContainer, getContainerPort } from '../utils/docker-env-actions.js';
+import { getContainerPort } from '../utils/docker-env-actions.js';
 
 // timeout in minutes
 const TIMEOUT = 1 * 60 * 3000;
 
 let serverPort;
 let localhostBaseUrl;
-const EXAMPLE_PATH = '/examples/runtime-apis/nodejs/crypto';
+let project;
 
 describe('Node.js APIs - crypto', () => {
   let request;
@@ -20,21 +20,18 @@ describe('Node.js APIs - crypto', () => {
 
     request = supertest(localhostBaseUrl);
 
-    await execCommandInContainer(`sh -c 'echo "HMAC_SECRET=test-secret-key" > .env'`, EXAMPLE_PATH);
-
-    await projectInitializer(
-      EXAMPLE_PATH,
-      'javascript',
-      serverPort,
-      false,
-      'http://0.0.0.0',
-      false,
-      'index.js',
-    );
+    project = await projectInitializer({
+      sample: 'nodejs-apis/crypto',
+      preset: 'javascript',
+      port: serverPort,
+      install: false,
+      entry: 'index.js',
+      dotenv: { HMAC_SECRET: 'test-secret-key' },
+    });
   }, TIMEOUT);
 
   afterAll(async () => {
-    await projectStop(serverPort, EXAMPLE_PATH.replace('/examples/', ''), EXAMPLE_PATH);
+    await projectStop(project);
   }, TIMEOUT);
 
   test('should request the "/" route and get a 200 status code', async () => {

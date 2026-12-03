@@ -416,15 +416,12 @@ export default defineConfig({
 - [Node.js APIs](https://github.com/aziontech/bundler/blob/main/packages/bundler/docs/nodejs-apis.md)
 - [Nextjs](https://github.com/aziontech/bundler/blob/main/packages/bundler/docs/nextjs.md)
 - [Environment Variable Prefixing](https://github.com/aziontech/bundler/blob/main/packages/bundler/docs/env-var-prefixing.md)
-- [Rust/Wasm example](https://github.com/aziontech/bundler-examples/tree/main/examples/rust-wasm-yew-ssr/)
-- [Emscripten/Wasm example](https://github.com/aziontech/bundler-examples/tree/main/examples/emscripten-wasm/)
-- [Env vars example](https://github.com/aziontech/bundler-examples/tree/main/examples/javascript/simple-js-env-vars)
-- [Storage example](https://github.com/aziontech/bundler-examples/tree/main/examples/javascript/simple-js-esm-storage)
-- [Firewall example](https://github.com/aziontech/bundler-examples/tree/main/examples/javascript/simple-js-firewall-event)
+- [Rust/Wasm example](https://github.com/aziontech/azion-samples/tree/dev/templates/rustwasm/rust-wasm-yew-ssr)
+- [Emscripten/Wasm example](https://github.com/aziontech/azion-samples/tree/dev/templates/emscripten/emscripten-wasm)
 
 ## Supported Features
 
-E2E tests run daily in the [Bundler Examples](https://github.com/aziontech/bundler-examples/tree/main/examples) to ensure that the presets and frameworks continue to work correctly. Failures are reported to the team on Slack instead of being tracked here.
+E2E tests run for every pull request, with one project per preset created from the templates in [Azion Samples](https://github.com/aziontech/azion-samples/tree/dev/templates). See [tests/README.md](https://github.com/aziontech/bundler/blob/main/packages/bundler/tests/README.md) for how they work.
 
 ## Contributing
 

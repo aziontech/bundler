@@ -1,0 +1,2 @@
+# the image does not copy the project (docker-compose.yml mounts it), so nothing is sent as build context
+*

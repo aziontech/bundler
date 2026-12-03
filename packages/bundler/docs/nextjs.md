@@ -5,7 +5,7 @@ Vulcan supports Nextjs in compute and deliver modes.
 ## Deliver
 
 Static site delivered by edge without a function.
-Check static examples in [Nextjs examples dir](/examples//next/) for more details.
+Check the [Next.js static boilerplate](https://github.com/aziontech/azion-samples/tree/dev/templates/nextjs/nextjs-static-boilerplate-14) for more details.
 
 ### References
 
@@ -25,7 +25,7 @@ After a route match in the routing system takes one of these actions:
 
 This solution was created based on fastly ([next-compute-js v1](https://github.com/fastly/next-compute-js)) and cloudflare ([next-on-pages](https://github.com/cloudflare/next-on-pages)) Nextjs solutions.
 
-Check edge or node examples in [Nextjs examples dir](/examples//next/) for more details.
+Check the [Next.js Node pages template](https://github.com/aziontech/azion-samples/tree/dev/templates/nextjs/node-pages-12-3-5) and the [OpenNext.js boilerplate](https://github.com/aziontech/azion-samples/tree/dev/templates/opennextjs/nextjs-boilerplate) for more details.
 
 ### Supported Features
 

@@ -2,21 +2,24 @@ import { feedback } from '@aziontech/utils/node';
 import { execCommandInContainer } from './docker-env-actions.js';
 
 /**
- * Stop bundler server in test container
- * @param {number} serverPort - used port in bundler server
- * @param {string} example - current example name
+ * Stop the bundler server of a project and remove the project from the test container.
+ * With E2E_KEEP_PROJECTS=true the project is kept in /projects, to investigate a failure.
+ * @param {import('./project-initializer.js').Project} project - project returned by projectInitializer
  */
-async function projectStop(serverPort, example, examplePath) {
-  feedback.info(`[${example}] Stopping Bundler local server ...`);
-  await execCommandInContainer(`pkill -9 -f "dev -p ${serverPort}"`);
-  // cleanup
-  await execCommandInContainer(`rm -rf ${examplePath}/.next`);
-  await execCommandInContainer(`rm -rf ${examplePath}/.vercel`);
-  await execCommandInContainer(`rm -rf ${examplePath}/.edge`);
-  await execCommandInContainer(`rm -rf ${examplePath}/.nuxt`);
-  await execCommandInContainer(`rm -rf ${examplePath}/node_modules`);
-  feedback.info(`[${example}] Cleaned up! ✅`);
-  feedback.info(`[${example}] Bundler local server stopped!`);
+async function projectStop(project) {
+  if (!project) return;
+
+  const keep = process.env.E2E_KEEP_PROJECTS === 'true';
+
+  feedback.info(`[${project.name}] Stopping Bundler local server ...`);
+  // "[d]ev" keeps pkill from matching the command line of this very shell. The project is a copy of its
+  // source, so removing it also removes build outputs and node_modules
+  await execCommandInContainer(
+    `sh -c 'pkill -9 -f "[d]ev -p ${project.port}"; ${keep ? 'true' : `rm -rf ${project.path}`}'`,
+  );
+  feedback.info(
+    keep ? `[${project.name}] Kept in ${project.path}` : `[${project.name}] Cleaned up! ✅`,
+  );
 }
 
 export default projectStop;
