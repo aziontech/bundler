@@ -16,6 +16,12 @@ const IGNORED_ROOT_DIRECTORIES = [
 ];
 
 /**
+ * File name of the temporary entry the build writes next to each entry file: `azion-<entry>-<YYYYMMDD>.temp.<ext>`
+ * (see `createPathEntriesMap`).
+ */
+const TEMPORARY_ENTRY_FILE = /^azion-.+-\d{8}\.temp\.[a-z]+$/;
+
+/**
  * Whether the dev watcher must ignore a path.
  *
  * `node_modules` is ignored at any depth. Watching it is not just useless (a change there never rebuilt anything), it
@@ -37,6 +43,9 @@ export const isIgnoredByWatcher = (watchedPath: string): boolean => {
   // the args are read on every request, so a change in them needs no rebuild
   if (path.resolve(process.cwd(), relativePath) === resolveArgsPath()) return true;
   if (segments.length === 1 && root.startsWith('azion') && root.includes('.temp')) return true;
+  // the temporary entry of a build is written next to the entry file, which a framework preset keeps in a
+  // subfolder (e.g. dist/server/entry.mjs): if it triggered a rebuild, each rebuild would trigger the next
+  if (TEMPORARY_ENTRY_FILE.test(segments[segments.length - 1])) return true;
 
   return false;
 };
