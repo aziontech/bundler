@@ -16,10 +16,16 @@ import { runServer } from 'edge-runtime';
 import fs from 'fs/promises';
 import { basename, relative } from 'path';
 import { DOCS_MESSAGE } from '../constants';
+import { isLateEventOfRebuild } from './rebuild-guard';
 import { isIgnoredByWatcher } from './watch-ignore';
 import { getStorage, type AzionConfig, type AzionFunction } from '@aziontech/config';
 let currentServer: Awaited<ReturnType<typeof runServer>>;
 let isChangeHandlerRunning = false;
+/** Quiet time after the last file change before the dev server rebuilds. */
+const REBUILD_DEBOUNCE_MS = 300;
+let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
+/** When the last build (the first one or a rebuild) finished, in ms. See isLateEventOfRebuild. */
+let lastBuildFinishedAt = 0;
 
 interface ServerOptions {
   skipFrameworkBuild: boolean;
@@ -272,17 +278,16 @@ async function manageServer(workerPath: string | null, port: number) {
     debug.error(`Server management error: ${error}`);
     process.exit(1);
   } finally {
+    lastBuildFinishedAt = Date.now();
     isChangeHandlerRunning = false;
   }
 }
 
 /**
- * Handle file changes and prevent concurrent execution.
+ * Rebuild and restart the server after a change.
  */
-async function handleFileChange(path: string, workerPath: string | null, port: number) {
+async function rebuild(workerPath: string | null, port: number) {
   if (isChangeHandlerRunning) return;
-
-  if (isIgnoredByWatcher(path)) return;
 
   isChangeHandlerRunning = true;
 
@@ -295,6 +300,36 @@ async function handleFileChange(path: string, workerPath: string | null, port: n
   } finally {
     isChangeHandlerRunning = false;
   }
+}
+
+/**
+ * Handle file changes and prevent concurrent execution.
+ *
+ * The rebuild waits until the changes stop for REBUILD_DEBOUNCE_MS. A framework build rewrites its whole output
+ * folder (e.g. `astro build` empties and refills dist/): rebuilding on the first event would read that folder
+ * half written, with the entry file missing.
+ */
+async function handleFileChange(path: string, workerPath: string | null, port: number) {
+  if (isChangeHandlerRunning) return;
+
+  if (isIgnoredByWatcher(path)) return;
+
+  // a change the last rebuild made, which the watcher only reports now
+  const modifiedAt = await fs.stat(path).then(
+    (stats) => Math.max(stats.mtimeMs, stats.ctimeMs),
+    () => null,
+  );
+  if (isLateEventOfRebuild({ now: Date.now(), rebuildFinishedAt: lastBuildFinishedAt, modifiedAt }))
+    return;
+
+  // the stat above is asynchronous: a rebuild may have started meanwhile
+  if (isChangeHandlerRunning) return;
+
+  if (rebuildTimer) clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(() => {
+    rebuildTimer = undefined;
+    void rebuild(workerPath, port);
+  }, REBUILD_DEBOUNCE_MS);
 }
 
 /**
@@ -326,8 +361,8 @@ async function startServer(
     ignored: isIgnoredByWatcher,
   });
 
-  const handleUserFileChange = async (path: string) => {
-    await handleFileChange(path, workerPath, port);
+  const handleUserFileChange = (path: string) => {
+    void handleFileChange(path, workerPath, port);
   };
 
   watcher
