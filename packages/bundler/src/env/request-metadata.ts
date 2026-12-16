@@ -5,12 +5,16 @@ export type RequestMetadata = Record<string, string | null>;
 /**
  * Client id of the function owner, the Azion account the function belongs to, which Cells sets in
  * `request.metadata.client_id`. Taken from FUNCTION_OWNER_CLIENT_ID in the environment of the bundler process
- * (not from the .env files of the project, which are the env vars of the function), or 0001a when the variable
- * is not set or blank.
+ * (not from the .env files of the project, which are the env vars of the function). When the variable is not
+ * set or blank, the `fallback` is used: the client id the event polyfill already gave the request, if any,
+ * otherwise 0001a.
  */
-export function getFunctionOwnerClientId(env: NodeJS.ProcessEnv = process.env): string {
+export function getFunctionOwnerClientId(
+  env: NodeJS.ProcessEnv = process.env,
+  fallback: string = REQUEST_METADATA.DEFAULT_OWNER_CLIENT_ID,
+): string {
   const value = env[REQUEST_METADATA.OWNER_CLIENT_ID_ENV]?.trim();
-  return value || REQUEST_METADATA.DEFAULT_OWNER_CLIENT_ID;
+  return value || fallback;
 }
 
 /**
@@ -67,14 +71,16 @@ export function reserveRequestMetadata(request: object): void {
 
 /**
  * Defines the final, frozen `request.metadata`: the fields the event polyfill already set (the firewall one mocks
- * them) win over the local mock, and `client_id` is always the function owner's. Call after the event was created.
+ * them) win over the local mock. Precedence of `client_id`: FUNCTION_OWNER_CLIENT_ID when set, then the client id
+ * the polyfill gave the request (the firewall one does), then 0001a (what a fetch handler gets, as its polyfill
+ * sets no metadata). Call after the event was created.
  */
 export function applyRequestMetadata(request: object): RequestMetadata {
-  const current = (request as { metadata?: RequestMetadata }).metadata ?? {};
+  const current: RequestMetadata = (request as { metadata?: RequestMetadata }).metadata ?? {};
   const metadata: RequestMetadata = Object.freeze({
     ...createRequestMetadata(),
     ...current,
-    client_id: getFunctionOwnerClientId(),
+    client_id: getFunctionOwnerClientId(process.env, current.client_id ?? undefined),
   });
 
   Object.defineProperty(request, 'metadata', {

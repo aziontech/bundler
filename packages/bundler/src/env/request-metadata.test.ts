@@ -39,6 +39,12 @@ describe('getFunctionOwnerClientId', () => {
     expect(getFunctionOwnerClientId({ FUNCTION_OWNER_CLIENT_ID: '9999z' })).toBe('9999z');
     expect(getFunctionOwnerClientId({})).toBe('0001a');
   });
+
+  it('is the given fallback, instead of 0001a, when FUNCTION_OWNER_CLIENT_ID is not set or blank', () => {
+    expect(getFunctionOwnerClientId({}, '0123a')).toBe('0123a');
+    expect(getFunctionOwnerClientId({ FUNCTION_OWNER_CLIENT_ID: ' ' }, '0123a')).toBe('0123a');
+    expect(getFunctionOwnerClientId({ FUNCTION_OWNER_CLIENT_ID: '1234b' }, '0123a')).toBe('1234b');
+  });
 });
 
 describe('createRequestMetadata', () => {
@@ -89,12 +95,8 @@ describe('reserveRequestMetadata + applyRequestMetadata', () => {
     });
   });
 
-  it('replaces the metadata the firewall polyfill defines without "configurable", keeping its fields', () => {
-    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
-    const request = {} as { metadata?: Record<string, string | null> };
-
-    reserveRequestMetadata(request);
-    // what the FirewallEventContext constructor of @aziontech/builder does with the request
+  // what the FirewallEventContext constructor of @aziontech/builder does with the request
+  const defineMetadataLikeTheFirewallPolyfill = (request: object) =>
     Object.defineProperty(request, 'metadata', {
       value: Object.freeze({
         client_id: '0123a',
@@ -103,12 +105,28 @@ describe('reserveRequestMetadata + applyRequestMetadata', () => {
       }),
       writable: false,
     });
+
+  it('replaces the metadata the firewall polyfill defines without "configurable", keeping its fields', () => {
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+    const request = {} as { metadata?: Record<string, string | null> };
+
+    reserveRequestMetadata(request);
+    defineMetadataLikeTheFirewallPolyfill(request);
     const metadata = applyRequestMetadata(request);
 
     expect(metadata.client_id).toBe('1234b');
     expect(metadata.request_id).toBe('from-polyfill');
     expect(metadata.geoip_city).toBe('Porto Alegre');
     expect(metadata.remote_addr).toBe('127.0.0.1');
+  });
+
+  it('keeps the client_id the firewall polyfill gave the request when FUNCTION_OWNER_CLIENT_ID is not set', () => {
+    const request = {} as { metadata?: Record<string, string | null> };
+
+    reserveRequestMetadata(request);
+    defineMetadataLikeTheFirewallPolyfill(request);
+
+    expect(applyRequestMetadata(request).client_id).toBe('0123a');
   });
 
   it('cannot replace a request.metadata that was not reserved first', () => {

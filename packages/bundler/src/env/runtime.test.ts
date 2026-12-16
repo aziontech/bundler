@@ -166,19 +166,27 @@ ${WORKER_TEMPLATES.fetchHandler(false)}`;
     expect(await response.text()).toBe('1234b');
   });
 
-  it('sets the function owner client_id on the request of a firewall handler, keeping the fields its polyfill mocks', async () => {
-    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
-    const code = `
+  // a firewall handler, which runs as a fetch event in dev, answering with the metadata of the request
+  const metadataFirewallWorker = `
 const handlers = {
   firewall: (request, env, ctx) => ctx.respondWith(new Response(JSON.stringify(request.metadata))),
 };
 ${WORKER_TEMPLATES.firewallHandler.replace("addEventListener('firewall'", "addEventListener('fetch'")}`;
 
-    const response = await runtime(code, true).dispatchFetch('http://localhost');
+  it('sets the function owner client_id on the request of a firewall handler, keeping the fields its polyfill mocks', async () => {
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+
+    const response = await runtime(metadataFirewallWorker, true).dispatchFetch('http://localhost');
     const metadata = await response.json();
 
     expect(metadata.client_id).toBe('1234b');
     expect(metadata).toMatchObject({ request_id: '0123456789abc', remote_addr: '127.0.0.1' });
+  });
+
+  it('keeps the client_id the firewall polyfill gives (0123a) when FUNCTION_OWNER_CLIENT_ID is not set', async () => {
+    const response = await runtime(metadataFirewallWorker, true).dispatchFetch('http://localhost');
+
+    expect((await response.json()).client_id).toBe('0123a');
   });
 
   it('reads FUNCTION_OWNER_CLIENT_ID again on every request', async () => {
