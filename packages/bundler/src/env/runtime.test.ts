@@ -91,3 +91,102 @@ ${WORKER_TEMPLATES.firewallHandler.replace("addEventListener('firewall'", "addEv
     expect(await response.json()).toEqual({ blocked: ['1.1.1.1'] });
   });
 });
+
+// the same wrapper, for a handler that answers with the metadata of the request
+const metadataFetchWorker = `
+const handlers = { fetch: (request) => new Response(JSON.stringify(request.metadata)) };
+${WORKER_TEMPLATES.fetchHandler(false)}`;
+
+describe('runtime request metadata', () => {
+  let dir: string;
+  let previousCwd: string;
+
+  beforeEach(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).bundler = { argsPath: BUNDLER.ARGS_PATH };
+    previousCwd = process.cwd();
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-')));
+    process.chdir(dir);
+  });
+
+  afterEach(() => {
+    delete process.env.FUNCTION_OWNER_CLIENT_ID;
+    process.chdir(previousCwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('sets request.metadata.client_id to 0001a, the default function owner, of a fetch(request, env, ctx) handler', async () => {
+    const response = await runtime(metadataFetchWorker).dispatchFetch('http://localhost');
+
+    expect((await response.json()).client_id).toBe('0001a');
+  });
+
+  it('sets request.metadata.client_id to FUNCTION_OWNER_CLIENT_ID when the variable is set', async () => {
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+
+    const response = await runtime(metadataFetchWorker).dispatchFetch('http://localhost');
+
+    expect((await response.json()).client_id).toBe('1234b');
+  });
+
+  it('gives a fetch handler the other metadata fields Cells provides, mocked', async () => {
+    const response = await runtime(metadataFetchWorker).dispatchFetch('http://localhost');
+    const metadata = await response.json();
+
+    expect(metadata).toMatchObject({ remote_addr: '127.0.0.1', server_protocol: 'HTTP/1.1' });
+    expect(Object.keys(metadata)).toEqual(
+      expect.arrayContaining(['request_id', 'geoip_country_code', 'function_id', 'ssl_protocol']),
+    );
+  });
+
+  it('exposes request.metadata read-only, as Cells does', async () => {
+    const code = `
+const handlers = {
+  fetch: (request) => {
+    const frozen = Object.isFrozen(request.metadata);
+    // silently ignored outside strict mode, a TypeError in it
+    try { request.metadata = { client_id: 'other' }; } catch {}
+    try { request.metadata.client_id = 'other'; } catch {}
+    return new Response(JSON.stringify({ frozen, client_id: request.metadata.client_id }));
+  },
+};
+${WORKER_TEMPLATES.fetchHandler(false)}`;
+
+    const response = await runtime(code).dispatchFetch('http://localhost');
+
+    expect(await response.json()).toEqual({ frozen: true, client_id: '0001a' });
+  });
+
+  it('keeps event.request.metadata for the addEventListener("fetch") signature', async () => {
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+    const code = `addEventListener('fetch', (event) => event.respondWith(new Response(event.request.metadata.client_id)));`;
+
+    const response = await runtime(code).dispatchFetch('http://localhost');
+
+    expect(await response.text()).toBe('1234b');
+  });
+
+  it('sets the function owner client_id on the request of a firewall handler, keeping the fields its polyfill mocks', async () => {
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+    const code = `
+const handlers = {
+  firewall: (request, env, ctx) => ctx.respondWith(new Response(JSON.stringify(request.metadata))),
+};
+${WORKER_TEMPLATES.firewallHandler.replace("addEventListener('firewall'", "addEventListener('fetch'")}`;
+
+    const response = await runtime(code, true).dispatchFetch('http://localhost');
+    const metadata = await response.json();
+
+    expect(metadata.client_id).toBe('1234b');
+    expect(metadata).toMatchObject({ request_id: '0123456789abc', remote_addr: '127.0.0.1' });
+  });
+
+  it('reads FUNCTION_OWNER_CLIENT_ID again on every request', async () => {
+    const vm = runtime(metadataFetchWorker);
+
+    expect((await (await vm.dispatchFetch('http://localhost')).json()).client_id).toBe('0001a');
+
+    process.env.FUNCTION_OWNER_CLIENT_ID = '1234b';
+    expect((await (await vm.dispatchFetch('http://localhost')).json()).client_id).toBe('1234b');
+  });
+});
