@@ -24,6 +24,7 @@ import { EdgeContext, EdgeVM } from './edge-vm';
 import { DIRECTORIES } from '../constants';
 import { parseEnvFileEntries, unwrapEnvValue } from './dotenv';
 import { loadSandboxArgs } from './args';
+import { applyRequestMetadata, reserveRequestMetadata } from './request-metadata';
 
 /**
  * Loads the env vars the build already merged into .edge/.env (see copyEnvVars in utils.ts),
@@ -101,22 +102,26 @@ function runtime(code: string, isFirewallEvent = false) {
       );
 
     // Set the context for the FetchEvent if it's a Firewall event or a Fetch event.
-    // Both expose `args` (azion/args.json), like the deployed runtime does: FetchEventWithArgs reads the file when
-    // the event is created, that is, on every request. The dev wrapper of `export default { fetch, firewall }`
-    // handlers passes it on as `ctx.args`.
+    // Both expose `args` (azion/args.json) and `request.metadata`, like the deployed runtime does: DevFetchEvent
+    // reads the args file and the function owner client id (FUNCTION_OWNER_CLIENT_ID) when the event is created,
+    // that is, on every request. The dev wrapper of `export default { fetch, firewall }` handlers passes the args
+    // on as `ctx.args`.
     const BaseEvent = (
       isFirewallEvent ? FirewallEventContext : FetchEventContext
     ) as typeof FetchEventContext;
-    class FetchEventWithArgs extends BaseEvent {
+    class DevFetchEvent extends BaseEvent {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       args: Record<string, any>;
 
       constructor(...params: ConstructorParameters<typeof BaseEvent>) {
+        // before super(): the firewall polyfill defines request.metadata in its constructor
+        reserveRequestMetadata(params[0] as object);
         super(...params);
         this.args = loadSandboxArgs();
+        applyRequestMetadata(this.request);
       }
     }
-    context.FetchEvent = FetchEventWithArgs as unknown as typeof context.FetchEvent;
+    context.FetchEvent = DevFetchEvent as unknown as typeof context.FetchEvent;
     context.Response = isFirewallEvent ? Response : context.Response;
 
     /*
