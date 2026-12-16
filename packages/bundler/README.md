@@ -192,6 +192,16 @@ azbundler dev --args-path ./config/args.staging.json
 
 The file is read on every request, so editing it needs no restart. When the file does not exist the args are `{}`, as on a deploy of a project without args. When it is not a JSON object the args are `{}` too, and a warning is shown. A change to the args file does not rebuild the project.
 
+#### Request metadata
+
+The local runtime also gives the function the `request.metadata` a deployed one receives from Cells (`remote_addr`, `geoip_*`, `request_id`, ...), with mocked values, in `fetch(request, env, ctx)`, `firewall(request, env, ctx)` and `event.request` of `addEventListener`. `request.metadata.client_id` is the client id of the function owner. When the `FUNCTION_OWNER_CLIENT_ID` environment variable of the bundler process is set (and not blank), it is its value, for fetch and firewall handlers alike. Otherwise a fetch handler gets `0001a`, and a firewall handler keeps the id its polyfill already provides (`0123a`).
+
+```bash
+FUNCTION_OWNER_CLIENT_ID=1234b azbundler dev
+```
+
+The variable is read on every request. It is not read from the `.env` files of the project, which hold the environment variables of the function itself.
+
 ### `config`
 
 Manages Azion configuration settings with CRUD operations.

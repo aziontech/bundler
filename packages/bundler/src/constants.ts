@@ -111,3 +111,13 @@ export const TELEMETRY = {
 export const SKIP_FRAMEWORK_BUILD_DESCRIPTION =
   'Do not run the framework build (e.g. "npm run build"); reuse the output of a previous one (e.g. dist). ' +
   'Run the framework build first: a warning is shown if its output is missing or empty';
+
+/**
+ * `request.metadata` of the local runtime (`azbundler dev`): the metadata Cells gives a function with each
+ * request, mocked. The client id of the function owner (`client_id`) is the only field that can be set.
+ */
+export const REQUEST_METADATA = {
+  /** env var of the bundler process with the client id of the function owner */
+  OWNER_CLIENT_ID_ENV: 'FUNCTION_OWNER_CLIENT_ID',
+  DEFAULT_OWNER_CLIENT_ID: '0001a',
+} as const;
